@@ -2,6 +2,11 @@ name: iPhone device build
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        type: choice
+        description: 'Standard runner; prefer Xcode 27 for fold-aware APIs'
+        options: [xcode-27, macos-26]
+        default: xcode-27
       recipient:
         type: string
         description: 'One-time public delivery certificate (DER, base64), never a private key or Apple certificate'
@@ -11,7 +16,7 @@ permissions:
 jobs:
   ipa:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main'
-    runs-on: xcode-27
+    runs-on: ${{ inputs.platform == 'macos-26' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

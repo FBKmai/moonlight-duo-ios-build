@@ -44,6 +44,26 @@ def edit(root):
             shutil.copyfile(item, root / item.relative_to(overlay))
 
 
+def guard_older_sdk(root):
+    # Only needed when a fallback builder has an SDK older than the hinge APIs.
+    # The existing layout and global display link remain available on all builds.
+    for filename, start, end, sdk in [
+        ('Input/StreamView.m', '    if (@available(iOS 27.1, *)) {', '\n    }', 270100),
+        ('Input/OnScreenControls.m', '    if (@available(iOS 27.1, *)) {', '\n    }', 270100),
+        ('ViewControllers/SWRevealViewController.m', '    if (@available(iOS 27.1, *)) {', '\n    }', 270100),
+        ('ViewControllers/StreamFrameViewController.m', '- (UIVerticalBarBehavior)preferredVerticalBarBehavior', '\n}', 270100),
+        ('Stream/VideoDecoderRenderer.m', '    if (@available(iOS 27.0, tvOS 27.0, *)) {', '\n    }', 270000),
+    ]:
+        source = root / 'Limelight' / filename
+        text = source.read_text()
+        if text.count(start) != 1:
+            raise ValueError('SDK guard seam: '+filename)
+        a = text.index(start)
+        b = text.index(end, a) + len(end)
+        source.write_text(text[:a] + f'#if __IPHONE_OS_VERSION_MAX_ALLOWED >= {sdk}\n' +
+                          text[a:b] + '\n#endif' + text[b:])
+
+
 def setup(root):
     root.mkdir()
     def git(*args):
@@ -61,6 +81,7 @@ def setup(root):
         raise ValueError('dependency downloader mismatch')
     sp.run([sys.executable,'-IB','setup-deps.py'],cwd=root,check=True)
     edit(root)
+    guard_older_sdk(root)
 
 
 if __name__ == '__main__':
