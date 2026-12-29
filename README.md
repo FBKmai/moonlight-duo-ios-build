@@ -2,7 +2,7 @@
 
 Personal testing, not affiliated with Moonlight or Apple. These are the modified sources (2026-12-29), based on [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios/tree/adb8372cd374f923b32e4070fb4476aedcc2618a) and its pinned [common-c](https://github.com/moonlight-stream/moonlight-common-c/tree/b9260364ceec3cdf41cd617aab11a7a0bdbdbc6c). Original copyrights retained. Changes under GPLv3, see LICENSE.txt and upstream licenses. No warranty. No official application binaries or account data are included here.
 
-Build 2 adds 1536x1080 Fit presets for a matching inner-display host, and compact statistics with optional full telemetry. It preserves the manual custom resolution and does not switch the PC display.
+Build 3 includes 1536x1080 Fit presets for a matching inner-display host, and compact statistics with optional full telemetry. It preserves the manual custom resolution and does not switch the PC display.
 
 The overlay adds optional device-side spatial scaling / neural reconstruction, 90 fps requests, low-bitrate packet profiles, session statistics and an explicit opt-in physical-interface meter. Unmodified AV rendering remains selectable. Requests are not measurements. None of the new modes imply device validation.
 
@@ -10,4 +10,4 @@ Build in a clean checkout on a Mac with Xcode 27: `bash build.sh`. This fetches 
 
 Manual public CI uses a standard GitHub runner, no self-hosted runners or repository secrets. The output is for individual use, not a release. To run your own workflow in a fork, generate a fresh temporary RSA recipient via `openssl req -x509 -newkey rsa:3072 -nodes -keyout /secure/location/private.pem -out /secure/location/public.pem -subj /CN=TestDelivery -days 2` outside the checkout. Only pass `openssl x509 -in /secure/location/public.pem -outform DER | openssl base64 -A` as the input. Never use real account credentials, signing certificates or private keys as inputs. Download the artifact, then run `openssl cms -decrypt -binary -inform DER -in Duo.ipa.cms -recip /secure/location/public.pem -inkey /secure/location/private.pem -out Duo-unsigned.ipa` locally and compare the SHA-256 with the build log.
 
-Prefer Xcode 27.1+ SDK for the fold-aware build. On an Xcode 26 fallback runner the newer UIKit APIs are guarded out: test fully unfolded in landscape, disconnect before folding; no hinge-aware control relocation or scene-specific display link on that build.
+Prefer Xcode 27.1+ SDK for the fold-aware build. On Xcode 26, public hinge updates, division regions and scene display links are queried dynamically on supported systems. The system may still restrict the app window. The vertical bar override requires SDK 27.1. No screen transitions are guaranteed; reconnect after changing displays.

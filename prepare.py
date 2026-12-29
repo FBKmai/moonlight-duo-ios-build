@@ -49,9 +49,67 @@ def edit(root):
             shutil.copyfile(item, root / item.relative_to(overlay))
 
 
+# Older build machines have no declarations for the new UIKit classes. Only
+# invoke public APIs that are present at runtime; never change the linked SDK.
+# The full 27.1 build uses the original strongly typed implementations instead.
+FALLBACK = {
+    'Input/StreamView.m': """
+    if (@available(iOS 27.1, *)) {
+        Class cls = NSClassFromString(@"UIHingeInteraction");
+        if ([cls instancesRespondToSelector:@selector(initWithUpdateHandler:)]) {
+            __weak typeof(self) weakSelf = self;
+            id<DuoHingeInit> receiver = (id)[cls alloc];
+            id<UIInteraction> interaction = [receiver initWithUpdateHandler:^(id sender, id update) {
+                // Coalesce updates; updateLayout itself compares division frames.
+                [weakSelf setNeedsLayout];
+            }];
+            if (interaction) [self addInteraction:interaction];
+        }
+    }""",
+    'Input/OnScreenControls.m': """
+    if (@available(iOS 27.1, *)) {
+        Class<DuoDivisionKind> cls = (Class)NSClassFromString(@"UIViewReservedRegionKind");
+        UIView<DuoRegionQuery> *view = (id)_view;
+        if ([cls respondsToSelector:@selector(divisionRegionKind)] &&
+            [view respondsToSelector:@selector(reservedRegionsOfKind:)]) {
+            id kind = [cls divisionRegionKind];
+            if (kind) {
+                for (id<DuoDivisionFrame> region in [view reservedRegionsOfKind:kind]) {
+                    CGRect frame = [region frame];
+                    if (!CGRectIsEmpty(frame)) [frames addObject:[NSValue valueWithCGRect:frame]];
+                }
+            }
+        }
+    }""",
+    'Stream/VideoDecoderRenderer.m': """
+    if (@available(iOS 27.0, tvOS 27.0, *)) {
+        UIWindowScene<DuoSceneDisplayLink> *scene = (id)_view.window.windowScene;
+        if ([scene respondsToSelector:@selector(displayLinkWithTarget:selector:)]) {
+            CADisplayLink *link = [scene displayLinkWithTarget:self selector:@selector(displayLinkCallback:)];
+            if (link) return link;
+        }
+    }""",
+}
+PROTOCOLS = {
+    'Input/StreamView.m': """@protocol DuoHingeInit
+- (id<UIInteraction>)initWithUpdateHandler:(void (^)(id, id))handler;
+@end""",
+    'Input/OnScreenControls.m': """@protocol DuoDivisionKind <NSObject>
++ (id)divisionRegionKind;
+@end
+@protocol DuoRegionQuery
+- (NSArray *)reservedRegionsOfKind:(id)kind;
+@end
+@protocol DuoDivisionFrame
+- (CGRect)frame;
+@end""",
+    'Stream/VideoDecoderRenderer.m': """@protocol DuoSceneDisplayLink
+- (CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)selector;
+@end""",
+}
+
+
 def guard_older_sdk(root):
-    # Only needed when a fallback builder has an SDK older than the hinge APIs.
-    # The existing layout and global display link remain available on all builds.
     for filename, start, end, sdk in [
         ('Input/StreamView.m', '    if (@available(iOS 27.1, *)) {', '\n    }', 270100),
         ('Input/OnScreenControls.m', '    if (@available(iOS 27.1, *)) {', '\n    }', 270100),
@@ -65,8 +123,14 @@ def guard_older_sdk(root):
             raise ValueError('SDK guard seam: '+filename)
         a = text.index(start)
         b = text.index(end, a) + len(end)
-        source.write_text(text[:a] + f'#if __IPHONE_OS_VERSION_MAX_ALLOWED >= {sdk}\n' +
-                          text[a:b] + '\n#endif' + text[b:])
+        other = '\n#else' + FALLBACK[filename] if filename in FALLBACK else ''
+        text = (text[:a] + f'#if __IPHONE_OS_VERSION_MAX_ALLOWED >= {sdk}\n' +
+                text[a:b] + other + '\n#endif' + text[b:])
+        if filename in PROTOCOLS:
+            offset = text.index('@implementation ')
+            text = (text[:offset] + f'#if __IPHONE_OS_VERSION_MAX_ALLOWED < {sdk}\n' +
+                    PROTOCOLS[filename] + '\n#endif\n\n' + text[offset:])
+        source.write_text(text)
 
 
 def setup(root):
