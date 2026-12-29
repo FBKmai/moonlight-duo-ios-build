@@ -5,7 +5,7 @@ on:
       platform:
         type: choice
         description: 'Standard runner; prefer Xcode 27 for fold-aware APIs'
-        options: [xcode-27, macos-26]
+        options: [xcode-27, macos-26, macos-26-intel]
         default: xcode-27
       recipient:
         type: string
@@ -14,9 +14,22 @@ on:
 permissions:
   contents: read
 jobs:
+  sources:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify pinned source, SDK guards and dependency download separately
+        run: |
+          bash -n build.sh
+          python3 -IB prepare.py "$RUNNER_TEMP/project"
+          test -f "$RUNNER_TEMP/project/libs/SDL3.xcframework/Info.plist" || find "$RUNNER_TEMP/project/libs" -path '*/SDL3.xcframework/Info.plist' | grep .
   ipa:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.platform == 'macos-26' && 'macos-26' || 'xcode-27' }}
+    runs-on: ${{ inputs.platform == 'macos-26-intel' && 'macos-26-intel' || inputs.platform == 'macos-26' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,12 +40,12 @@ jobs:
           RECIPIENT: ${{ inputs.recipient }}
         run: |
           set -euo pipefail
-          printf '%s' "$RECIPIENT" | base64 -D | /opt/homebrew/opt/openssl@3/bin/openssl x509 -inform DER -out "$RUNNER_TEMP/to.pem"
+          printf '%s' "$RECIPIENT" | base64 -D | "$(brew --prefix openssl@3)/bin/openssl" x509 -inform DER -out "$RUNNER_TEMP/to.pem"
       - name: Build unsigned arm64 IPA
         run: bash build.sh
       - name: Package for local testing only
         run: |
-          /opt/homebrew/opt/openssl@3/bin/openssl cms -encrypt -binary -aes-256-cbc -in Duo-unsigned.ipa -outform DER -out Duo.ipa.cms "$RUNNER_TEMP/to.pem"
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -binary -aes-256-cbc -in Duo-unsigned.ipa -outform DER -out Duo.ipa.cms "$RUNNER_TEMP/to.pem"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: device-build
