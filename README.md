@@ -2,6 +2,8 @@
 
 Personal testing, not affiliated with Moonlight or Apple. These are the modified sources (2026-12-29), based on [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios/tree/adb8372cd374f923b32e4070fb4476aedcc2618a) and its pinned [common-c](https://github.com/moonlight-stream/moonlight-common-c/tree/b9260364ceec3cdf41cd617aab11a7a0bdbdbc6c). Original copyrights retained. Changes under GPLv3, see LICENSE.txt and upstream licenses. No warranty. No official application binaries or account data are included here.
 
+Build 2 adds 1536x1080 Fit presets for a matching inner-display host, and compact statistics with optional full telemetry. It preserves the manual custom resolution and does not switch the PC display.
+
 The overlay adds optional device-side spatial scaling / neural reconstruction, 90 fps requests, low-bitrate packet profiles, session statistics and an explicit opt-in physical-interface meter. Unmodified AV rendering remains selectable. Requests are not measurements. None of the new modes imply device validation.
 
 Build in a clean checkout on a Mac with Xcode 27: `bash build.sh`. This fetches the exact public source commits and uses upstream's verified [v4 Apple dependencies](https://github.com/moonlight-stream/moonlight-mobile-deps/releases/tag/v4). The script creates an **unsigned** iPhoneOS Release arm64 Duo-unsigned.ipa. Sign locally with a distinct personal app ID. For a source build use `python3 -IB prepare.py path-to-new-directory` and open Moonlight.xcodeproj. No signing occurs in CI.

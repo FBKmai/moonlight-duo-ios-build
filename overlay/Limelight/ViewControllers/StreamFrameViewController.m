@@ -390,6 +390,12 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         CGRect rect = CGRectMake(CGRectGetMidX(bounds) - video.width / 2,
                                  CGRectGetMidY(bounds) - video.height / 2, video.width, video.height);
         rect = [_streamView convertRect:rect toView:window];
+        if (![NSUserDefaults.standardUserDefaults boolForKey:@"DuoDetailedStats"]) {
+            NSString *renderer = _streamView.duoFXText ?: [self videoMetricsText];
+            [self updateOverlayText:[NSString stringWithFormat:@"%@\n%@ | Window %.0fx%.0f pt",
+                                     overlayText ?: @"DU window N/A", renderer, size.width, size.height]];
+            return;
+        }
         overlayText = [NSString stringWithFormat:@"%@\n%@\nWindow %.1fx%.1f pt | scale %.3f native %.4f | max %ld Hz\nSafe T/R/B/L %.1f/%.1f/%.1f/%.1f pt | video %.1f,%.1f %.1fx%.1f pt",
                        overlayText ?: @"DU window N/A",
                        _streamView.duoFXText ?: [[self videoMetricsText] stringByAppendingString:@" | presented N/A"],
@@ -432,6 +438,14 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         [_overlayView setFont:[UIFont systemFontOfSize:12]];
 #endif
         [_overlayView setAlpha:0.5];
+#if !TARGET_OS_TV
+        if (_statsUpdateTimer && ![NSUserDefaults.standardUserDefaults boolForKey:@"DuoDetailedStats"]) {
+            _overlayView.textContainerInset = UIEdgeInsetsMake(3, 2, 3, 2);
+            _overlayView.textColor = UIColor.whiteColor;
+            _overlayView.backgroundColor = [UIColor colorWithWhite:0 alpha:0.65];
+            _overlayView.alpha = 1;
+        }
+#endif
         [self.view addSubview:_overlayView];
     }
     

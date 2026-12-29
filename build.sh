@@ -9,7 +9,7 @@ python3 -IB prepare.py "$out/src"
 pushd "$out/src" >/dev/null
 xcodebuild -quiet -project Moonlight.xcodeproj -scheme Moonlight -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$out/DerivedData" \
-  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO IPHONEOS_DEPLOYMENT_TARGET=17.0 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CURRENT_PROJECT_VERSION=2 IPHONEOS_DEPLOYMENT_TARGET=17.0 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
   DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY= COMPILER_INDEX_STORE_ENABLE=NO build
 mkdir "$out/Payload"
 app="$out/Payload/Moonlight.app"

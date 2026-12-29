@@ -362,6 +362,11 @@
     if (interval <= 0 || stats.totalFrames <= 0) {
         return nil;
     }
+    if (![NSUserDefaults.standardUserDefaults boolForKey:@"DuoDetailedStats"]) {
+        return [NSString stringWithFormat:@"Request %dx%d @%d | DU %.1f/s  gaps %d  age %.1fs | RTT %@",
+                _config.width, _config.height, _config.frameRate, stats.receivedFrames / interval,
+                stats.networkDroppedFrames, CACurrentMediaTime() - stats.endTime, latencyString];
+    }
     // Cumulative RTP receive bytes (uint32 per stream, wraps). NOT a cellular meter.
     RTP_AUDIO_STATS au = {0}; RTP_VIDEO_STATS vi = {0};
     LiGetRTPAudioStats(&au); LiGetRTPVideoStats(&vi);

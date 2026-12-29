@@ -385,8 +385,11 @@ static const int bitrateTable[] = {
             self->_duoPresetSize = CGSizeZero;
             int h = option.count > 4 ? [option[4] intValue] : 1080;
             NSInteger index = h == 720 ? 1 : 2;
-            if (h == 900 || h == 1440) {
-                self->_duoPresetSize = CGSizeMake(h * 16 / 9, h);
+            // A sixth field supplies the host's inner-display width, independent
+            // of the current window (which might be the folded outer screen).
+            if (option.count > 5 || h == 900 || h == 1440) {
+                int w = option.count > 5 ? [option[5] intValue] : h * 16 / 9;
+                self->_duoPresetSize = CGSizeMake(w, h);
                 index = self.resolutionSelector.numberOfSegments - 1;
             }
             self.resolutionSelector.selectedSegmentIndex = index;
@@ -446,7 +449,7 @@ static const int bitrateTable[] = {
 - (void)duoPresentMenu:(BOOL)more {
     UIAlertController *menu = [UIAlertController alertControllerWithTitle:more ? @"Duo · 单项对照" : @"Duo · 下次连接生效"
         message:more ? @"未标分辨率为 1080p。小包增加包率，掉帧请关。60→120 取帧需关帧平滑。"
-                     : @"1080p · 等比 SDR HEVC。显示方式独立保存。切档后请断开重连，流量以手机计数为准。"
+                     : @"内屏档需电脑和游戏也用 1536×1080。16:9 电脑选日常均衡。等比显示，切档重连。"
         preferredStyle:UIAlertControllerStyleAlert];
     NSArray<NSArray *> *options = more ? @[
         @[@"AI 对照 · 720p60 / 2 Mbps", @60, @2000, @NO, @720],
@@ -461,6 +464,8 @@ static const int bitrateTable[] = {
         @[@"阶梯 · 1080p120 / 12 Mbps", @120, @12000, @NO, @1080],
         @[@"局域网 · 1440p120 / 35 Mbps", @120, @35000, @NO, @1440]
     ] : @[
+        @[@"Duo 内屏 · 1536×1080 60 / 8 Mbps", @60, @8000, @NO, @1080, @1536],
+        @[@"Duo 内屏 · 1536×1080 90 / 12 Mbps", @90, @12000, @NO, @1080, @1536],
         @[@"日常均衡 · 60 / 5 Mbps", @60, @5000, @NO],
         @[@"外网高帧 · 90 / 6 Mbps", @90, @6000, @NO],
         @[@"高帧清晰 · 90 / 7 Mbps", @90, @7000, @NO],
@@ -480,6 +485,11 @@ static const int bitrateTable[] = {
             [self duoPresentMenu:YES];
         }]];
     } else {
+        BOOL detailed = [NSUserDefaults.standardUserDefaults boolForKey:@"DuoDetailedStats"];
+        [menu addAction:[UIAlertAction actionWithTitle:(detailed ? @"统计栏 · 改为精简" : @"统计栏 · 显示完整数据")
+                                              style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [NSUserDefaults.standardUserDefaults setBool:!detailed forKey:@"DuoDetailedStats"];
+        }]];
         BOOL fast = [NSUserDefaults.standardUserDefaults boolForKey:@"DuoFastPoll"];
         [menu addAction:[UIAlertAction actionWithTitle:(fast ? @"关闭 60→120 取帧" : @"60→120 取帧（需关帧平滑）")
             style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {

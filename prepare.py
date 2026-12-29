@@ -35,6 +35,11 @@ def edit(root):
     text = plist.read_text()
     if text.count(old) != 1:
         raise ValueError('display name')
+    # Only retain the legacy full-screen requirement for iPad. Keep the
+    # scene lifecycle, launch storyboard and the phone's landscape orientations.
+    if text.count('<key>UIRequiresFullScreen</key>') != 1:
+        raise ValueError('fullscreen key drift')
+    text = text.replace('<key>UIRequiresFullScreen</key>', '<key>UIRequiresFullScreen~ipad</key>')
     plist.write_text(text.replace(old,old.replace('${PRODUCT_NAME}', 'Duo Stream')))
     overlay = Path(__file__).resolve().parent / 'overlay'
     for item in overlay.rglob('*'):
