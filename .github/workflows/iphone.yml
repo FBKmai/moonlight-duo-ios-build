@@ -1,0 +1,37 @@
+name: iPhone device build
+on:
+  workflow_dispatch:
+    inputs:
+      recipient:
+        type: string
+        description: 'One-time public delivery certificate (DER, base64), never a private key or Apple certificate'
+        required: true
+permissions:
+  contents: read
+jobs:
+  ipa:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check one-time public recipient
+        env:
+          RECIPIENT: ${{ inputs.recipient }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$RECIPIENT" | base64 -D | /opt/homebrew/opt/openssl@3/bin/openssl x509 -inform DER -out "$RUNNER_TEMP/to.pem"
+      - name: Build unsigned arm64 IPA
+        run: bash build.sh
+      - name: Package for local testing only
+        run: |
+          /opt/homebrew/opt/openssl@3/bin/openssl cms -encrypt -binary -aes-256-cbc -in Duo-unsigned.ipa -outform DER -out Duo.ipa.cms "$RUNNER_TEMP/to.pem"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: device-build
+          path: Duo.ipa.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

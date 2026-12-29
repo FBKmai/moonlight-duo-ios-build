@@ -1,0 +1,67 @@
+"""Populate the pinned source tree, never copy user settings or signing material."""
+import hashlib
+from pathlib import Path
+import re
+import shutil
+import subprocess as sp
+import sys
+
+PIN = 'adb8372cd374f923b32e4070fb4476aedcc2618a'
+COMMON = 'moonlight-common/moonlight-common-c'
+SOURCE = 'https://github.com/moonlight-stream/moonlight-ios.git'
+DEPS = '18f9f51d2a6c7eb7f68c202a98aad5d7efb09fed4aef7e43debbb3c5dd0adcec'
+
+
+def edit(root):
+    for prefix in ('', 'moonlight-common/'):
+        name = 'Moonlight' if not prefix else 'moonlight-common'
+        proj = root / prefix / (name + '.xcodeproj') / 'project.pbxproj'
+        text, n = re.subn(r'(?m)^\t+DEVELOPMENT_TEAM = [A-Z0-9]+;\n', '', proj.read_text())
+        if n != 2:
+            raise ValueError('unexpected signing config')
+        if not prefix:
+            text = text.replace('com.moonlight-stream.Moonlight', 'org.duostream.lab.moonlight')
+            # Only the iOS target. Do not override the project and the common-c feature macros.
+            anchor = 'CODE_SIGN_IDENTITY = "iPhone Developer";'
+            if text.count(anchor) != 2:
+                raise ValueError('target drift')
+            flags = ('OTHER_LDFLAGS = ("$(inherited)", "-framework", Metal, "-weak_framework", MetalFX, '
+                     '"-framework", VideoToolbox, "-framework", QuartzCore, "-framework", CoreVideo, "-framework", Network);')
+            text = text.replace(anchor, anchor + '\n\t\t\t\t' + flags +
+                                '\n\t\t\t\tGCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "DUO_METER=1");')
+        proj.write_text(text)
+    plist = root / 'Limelight/Limelight-Info.plist'
+    old = '<key>CFBundleDisplayName</key>\n\t<string>${PRODUCT_NAME}</string>'
+    text = plist.read_text()
+    if text.count(old) != 1:
+        raise ValueError('display name')
+    plist.write_text(text.replace(old,old.replace('${PRODUCT_NAME}', 'Duo Stream')))
+    overlay = Path(__file__).resolve().parent / 'overlay'
+    for item in overlay.rglob('*'):
+        if item.is_file():
+            if item.suffix not in ('.h','.m','.c','.inc') or item.is_symlink():
+                raise ValueError('unexpected overlay')
+            shutil.copyfile(item, root / item.relative_to(overlay))
+
+
+def setup(root):
+    root.mkdir()
+    def git(*args):
+        sp.run(['git','-C',root,*args],check=True)
+    git('init','-q')
+    git('fetch','--depth=1',SOURCE,PIN)
+    git('checkout','-q','--detach',PIN)
+    git('submodule','update','--init','--recursive','--depth','1')
+    for rel, expected in {COMMON: 'b9260364ceec3cdf41cd617aab11a7a0bdbdbc6c',
+                          COMMON+'/enet': 'dc2b340ad5014bdda041b331a118410569475e04',
+                          COMMON+'/nanors': '5c1685d972b1b8c9d1d11891d13b446b38d37415'}.items():
+        if sp.check_output(['git','-C',root/rel,'rev-parse','HEAD'],text=True).strip() != expected:
+            raise ValueError('submodule mismatch')
+    if hashlib.sha256((root/'setup-deps.py').read_bytes()).hexdigest() != DEPS:
+        raise ValueError('dependency downloader mismatch')
+    sp.run([sys.executable,'-IB','setup-deps.py'],cwd=root,check=True)
+    edit(root)
+
+
+if __name__ == '__main__':
+    setup(Path(sys.argv[1]))
